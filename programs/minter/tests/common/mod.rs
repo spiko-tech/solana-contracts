@@ -446,23 +446,6 @@ pub fn read_approver(svm: &LiteSVM) -> Option<Pubkey> {
     Some(Pubkey::new_from_array(acc.data[8..40].try_into().ok()?))
 }
 
-/// Assert the tx failed with this Anchor custom error code (6000 + MinterError index).
-pub fn assert_custom_err<T>(
-    result: Result<T, litesvm::types::FailedTransactionMetadata>,
-    code: u32,
-) {
-    let err = format!("{:?}", result.err().expect("tx should fail").err);
-    assert!(
-        err.contains(&format!("Custom({code})")),
-        "unexpected error: {err}"
-    );
-}
-
-pub const ERR_NOT_ADMIN: u32 = 6002;
-pub const ERR_NOT_APPROVER: u32 = 6003;
-pub const ERR_NOT_INITIATOR: u32 = 6004;
-pub const ERR_ACCOUNT_NOT_INITIALIZED: u32 = 3012;
-
 /// Create a fake Token-2022 mint with minter_config PDA as mint authority.
 pub fn create_fake_mint(svm: &mut LiteSVM, mint: &Pubkey, supply: u64) {
     let (config, _) = minter_config_pda();

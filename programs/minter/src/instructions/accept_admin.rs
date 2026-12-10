@@ -2,7 +2,6 @@ use anchor_lang::prelude::*;
 
 use crate::constants::*;
 use crate::errors::MinterError;
-use crate::events::AdminAccepted;
 use crate::state::MinterConfig;
 
 #[derive(Accounts)]
@@ -20,12 +19,7 @@ pub struct AcceptAdmin<'info> {
 
 pub(crate) fn handler(ctx: Context<AcceptAdmin>) -> Result<()> {
     let config = &mut ctx.accounts.minter_config;
-    let old_admin = config.admin;
     config.admin = ctx.accounts.new_admin.key();
     config.pending_admin = None;
-    emit!(AdminAccepted {
-        old_admin,
-        new_admin: config.admin,
-    });
     Ok(())
 }

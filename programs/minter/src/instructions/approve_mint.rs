@@ -42,7 +42,7 @@ pub struct ApproveMint<'info> {
     #[account(
         seeds = [APPROVER_CONFIG_SEED],
         bump = approver_config.bump,
-        constraint = approver_config.approver == approver.key() @ MinterError::NotApprover,
+        constraint = approver_config.approver == approver.key() @ MinterError::Unauthorized,
     )]
     pub approver_config: Account<'info, ApproverConfig>,
 }

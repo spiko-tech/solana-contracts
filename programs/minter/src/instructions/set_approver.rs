@@ -2,7 +2,6 @@ use anchor_lang::prelude::*;
 
 use crate::constants::*;
 use crate::errors::MinterError;
-use crate::events::ApproverSet;
 use crate::state::{ApproverConfig, MinterConfig};
 
 #[derive(Accounts)]
@@ -12,7 +11,7 @@ pub struct SetApprover<'info> {
     #[account(
         seeds = [MINTER_CONFIG_SEED],
         bump = minter_config.bump,
-        constraint = minter_config.admin == admin.key() @ MinterError::NotAdmin,
+        constraint = minter_config.admin == admin.key() @ MinterError::Unauthorized,
     )]
     pub minter_config: Account<'info, MinterConfig>,
 
@@ -32,15 +31,9 @@ pub struct SetApprover<'info> {
 }
 
 pub(crate) fn handler(ctx: Context<SetApprover>, new_approver: Pubkey) -> Result<()> {
-    let config = &mut ctx.accounts.approver_config;
-    // Freshly created account reads as Pubkey::default().
-    let old_approver = config.approver;
-    config.approver = new_approver;
-    config.bump = ctx.bumps.approver_config;
-
-    emit!(ApproverSet {
-        old_approver,
-        new_approver,
+    ctx.accounts.approver_config.set_inner(ApproverConfig {
+        approver: new_approver,
+        bump: ctx.bumps.approver_config,
     });
     Ok(())
 }

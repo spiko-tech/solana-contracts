@@ -18,27 +18,15 @@ import { MINTER_PROGRAM_ADDRESS } from "../programs";
 export const MINTER_ERROR__UNAUTHORIZED = 0x1770; // 6000
 /** ArithmeticOverflow: Arithmetic overflow */
 export const MINTER_ERROR__ARITHMETIC_OVERFLOW = 0x1771; // 6001
-/** NotAdmin: Signer is not the admin */
-export const MINTER_ERROR__NOT_ADMIN = 0x1772; // 6002
-/** NotApprover: Signer is not the approver */
-export const MINTER_ERROR__NOT_APPROVER = 0x1773; // 6003
-/** NotInitiator: Signer is not the mint initiator */
-export const MINTER_ERROR__NOT_INITIATOR = 0x1774; // 6004
 
 export type MinterError =
   | typeof MINTER_ERROR__ARITHMETIC_OVERFLOW
-  | typeof MINTER_ERROR__NOT_ADMIN
-  | typeof MINTER_ERROR__NOT_APPROVER
-  | typeof MINTER_ERROR__NOT_INITIATOR
   | typeof MINTER_ERROR__UNAUTHORIZED;
 
 let minterErrorMessages: Record<MinterError, string> | undefined;
 if (process.env.NODE_ENV !== "production") {
   minterErrorMessages = {
     [MINTER_ERROR__ARITHMETIC_OVERFLOW]: `Arithmetic overflow`,
-    [MINTER_ERROR__NOT_ADMIN]: `Signer is not the admin`,
-    [MINTER_ERROR__NOT_APPROVER]: `Signer is not the approver`,
-    [MINTER_ERROR__NOT_INITIATOR]: `Signer is not the mint initiator`,
     [MINTER_ERROR__UNAUTHORIZED]: `Unauthorized`,
   };
 }
