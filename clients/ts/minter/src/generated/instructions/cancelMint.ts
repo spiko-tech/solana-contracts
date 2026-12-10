@@ -32,7 +32,11 @@ import {
   type TransactionSigner,
   type WritableAccount,
 } from "@solana/kit";
-import { findMinterConfigPda, findMintOperationPda } from "../pdas";
+import {
+  findApproverConfigPda,
+  findMinterConfigPda,
+  findMintOperationPda,
+} from "../pdas";
 import { MINTER_PROGRAM_ADDRESS } from "../programs";
 import {
   expectSome,
@@ -50,24 +54,28 @@ export function getCancelMintDiscriminatorBytes() {
 
 export type CancelMintInstruction<
   TProgram extends string = typeof MINTER_PROGRAM_ADDRESS,
-  TAccountAdmin extends string | AccountMeta<string> = string,
+  TAccountApprover extends string | AccountMeta<string> = string,
   TAccountMinterConfig extends string | AccountMeta<string> = string,
   TAccountMintOperation extends string | AccountMeta<string> = string,
+  TAccountApproverConfig extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
   InstructionWithAccounts<
     [
-      TAccountAdmin extends string
-        ? ReadonlySignerAccount<TAccountAdmin> &
-            AccountSignerMeta<TAccountAdmin>
-        : TAccountAdmin,
+      TAccountApprover extends string
+        ? ReadonlySignerAccount<TAccountApprover> &
+            AccountSignerMeta<TAccountApprover>
+        : TAccountApprover,
       TAccountMinterConfig extends string
         ? ReadonlyAccount<TAccountMinterConfig>
         : TAccountMinterConfig,
       TAccountMintOperation extends string
         ? WritableAccount<TAccountMintOperation>
         : TAccountMintOperation,
+      TAccountApproverConfig extends string
+        ? ReadonlyAccount<TAccountApproverConfig>
+        : TAccountApproverConfig,
       ...TRemainingAccounts,
     ]
   >;
@@ -107,34 +115,39 @@ export function getCancelMintInstructionDataCodec(): FixedSizeCodec<
 }
 
 export type CancelMintAsyncInput<
-  TAccountAdmin extends string = string,
+  TAccountApprover extends string = string,
   TAccountMinterConfig extends string = string,
   TAccountMintOperation extends string = string,
+  TAccountApproverConfig extends string = string,
 > = {
-  admin: TransactionSigner<TAccountAdmin>;
+  approver: TransactionSigner<TAccountApprover>;
   minterConfig?: Address<TAccountMinterConfig>;
   mintOperation?: Address<TAccountMintOperation>;
+  approverConfig?: Address<TAccountApproverConfig>;
   salt: CancelMintInstructionDataArgs["salt"];
 };
 
 export async function getCancelMintInstructionAsync<
-  TAccountAdmin extends string,
+  TAccountApprover extends string,
   TAccountMinterConfig extends string,
   TAccountMintOperation extends string,
+  TAccountApproverConfig extends string,
   TProgramAddress extends Address = typeof MINTER_PROGRAM_ADDRESS,
 >(
   input: CancelMintAsyncInput<
-    TAccountAdmin,
+    TAccountApprover,
     TAccountMinterConfig,
-    TAccountMintOperation
+    TAccountMintOperation,
+    TAccountApproverConfig
   >,
   config?: { programAddress?: TProgramAddress },
 ): Promise<
   CancelMintInstruction<
     TProgramAddress,
-    TAccountAdmin,
+    TAccountApprover,
     TAccountMinterConfig,
-    TAccountMintOperation
+    TAccountMintOperation,
+    TAccountApproverConfig
   >
 > {
   // Program address.
@@ -142,9 +155,10 @@ export async function getCancelMintInstructionAsync<
 
   // Original accounts.
   const originalAccounts = {
-    admin: { value: input.admin ?? null, isWritable: false },
+    approver: { value: input.approver ?? null, isWritable: false },
     minterConfig: { value: input.minterConfig ?? null, isWritable: false },
     mintOperation: { value: input.mintOperation ?? null, isWritable: true },
+    approverConfig: { value: input.approverConfig ?? null, isWritable: false },
   };
   const accounts = originalAccounts as Record<
     keyof typeof originalAccounts,
@@ -163,13 +177,17 @@ export async function getCancelMintInstructionAsync<
       salt: expectSome(args.salt),
     });
   }
+  if (!accounts.approverConfig.value) {
+    accounts.approverConfig.value = await findApproverConfigPda();
+  }
 
   const getAccountMeta = getAccountMetaFactory(programAddress, "programId");
   return Object.freeze({
     accounts: [
-      getAccountMeta(accounts.admin),
+      getAccountMeta(accounts.approver),
       getAccountMeta(accounts.minterConfig),
       getAccountMeta(accounts.mintOperation),
+      getAccountMeta(accounts.approverConfig),
     ],
     data: getCancelMintInstructionDataEncoder().encode(
       args as CancelMintInstructionDataArgs,
@@ -177,49 +195,56 @@ export async function getCancelMintInstructionAsync<
     programAddress,
   } as CancelMintInstruction<
     TProgramAddress,
-    TAccountAdmin,
+    TAccountApprover,
     TAccountMinterConfig,
-    TAccountMintOperation
+    TAccountMintOperation,
+    TAccountApproverConfig
   >);
 }
 
 export type CancelMintInput<
-  TAccountAdmin extends string = string,
+  TAccountApprover extends string = string,
   TAccountMinterConfig extends string = string,
   TAccountMintOperation extends string = string,
+  TAccountApproverConfig extends string = string,
 > = {
-  admin: TransactionSigner<TAccountAdmin>;
+  approver: TransactionSigner<TAccountApprover>;
   minterConfig: Address<TAccountMinterConfig>;
   mintOperation: Address<TAccountMintOperation>;
+  approverConfig: Address<TAccountApproverConfig>;
   salt: CancelMintInstructionDataArgs["salt"];
 };
 
 export function getCancelMintInstruction<
-  TAccountAdmin extends string,
+  TAccountApprover extends string,
   TAccountMinterConfig extends string,
   TAccountMintOperation extends string,
+  TAccountApproverConfig extends string,
   TProgramAddress extends Address = typeof MINTER_PROGRAM_ADDRESS,
 >(
   input: CancelMintInput<
-    TAccountAdmin,
+    TAccountApprover,
     TAccountMinterConfig,
-    TAccountMintOperation
+    TAccountMintOperation,
+    TAccountApproverConfig
   >,
   config?: { programAddress?: TProgramAddress },
 ): CancelMintInstruction<
   TProgramAddress,
-  TAccountAdmin,
+  TAccountApprover,
   TAccountMinterConfig,
-  TAccountMintOperation
+  TAccountMintOperation,
+  TAccountApproverConfig
 > {
   // Program address.
   const programAddress = config?.programAddress ?? MINTER_PROGRAM_ADDRESS;
 
   // Original accounts.
   const originalAccounts = {
-    admin: { value: input.admin ?? null, isWritable: false },
+    approver: { value: input.approver ?? null, isWritable: false },
     minterConfig: { value: input.minterConfig ?? null, isWritable: false },
     mintOperation: { value: input.mintOperation ?? null, isWritable: true },
+    approverConfig: { value: input.approverConfig ?? null, isWritable: false },
   };
   const accounts = originalAccounts as Record<
     keyof typeof originalAccounts,
@@ -232,9 +257,10 @@ export function getCancelMintInstruction<
   const getAccountMeta = getAccountMetaFactory(programAddress, "programId");
   return Object.freeze({
     accounts: [
-      getAccountMeta(accounts.admin),
+      getAccountMeta(accounts.approver),
       getAccountMeta(accounts.minterConfig),
       getAccountMeta(accounts.mintOperation),
+      getAccountMeta(accounts.approverConfig),
     ],
     data: getCancelMintInstructionDataEncoder().encode(
       args as CancelMintInstructionDataArgs,
@@ -242,9 +268,10 @@ export function getCancelMintInstruction<
     programAddress,
   } as CancelMintInstruction<
     TProgramAddress,
-    TAccountAdmin,
+    TAccountApprover,
     TAccountMinterConfig,
-    TAccountMintOperation
+    TAccountMintOperation,
+    TAccountApproverConfig
   >);
 }
 
@@ -254,9 +281,10 @@ export type ParsedCancelMintInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    admin: TAccountMetas[0];
+    approver: TAccountMetas[0];
     minterConfig: TAccountMetas[1];
     mintOperation: TAccountMetas[2];
+    approverConfig: TAccountMetas[3];
   };
   data: CancelMintInstructionData;
 };
@@ -269,7 +297,7 @@ export function parseCancelMintInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedCancelMintInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 3) {
+  if (instruction.accounts.length < 4) {
     // TODO: Coded error.
     throw new Error("Not enough accounts");
   }
@@ -282,9 +310,10 @@ export function parseCancelMintInstruction<
   return {
     programAddress: instruction.programAddress,
     accounts: {
-      admin: getNextAccount(),
+      approver: getNextAccount(),
       minterConfig: getNextAccount(),
       mintOperation: getNextAccount(),
+      approverConfig: getNextAccount(),
     },
     data: getCancelMintInstructionDataDecoder().decode(instruction.data),
   };

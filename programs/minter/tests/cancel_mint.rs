@@ -7,6 +7,7 @@ use solana_signer::Signer;
 fn test_cancel_mint_should_set_status_to_canceled() {
     let (mut svm, _payer, admin, initiator, mint_pub, destination, recipient) =
         setup_with_mint(100_000);
+    let approver = setup_approver(&mut svm, &admin);
 
     advance_slot(&mut svm);
     let salt = 20u64;
@@ -24,15 +25,15 @@ fn test_cancel_mint_should_set_status_to_canceled() {
 
     // Admin cancels
     advance_slot(&mut svm);
-    let ix = ix_cancel_mint(&admin.pubkey(), salt);
-    send_tx(&mut svm, &[ix], &admin, &[&admin]).unwrap();
+    let ix = ix_cancel_mint(&approver.pubkey(), salt);
+    send_tx(&mut svm, &[ix], &approver, &[&approver]).unwrap();
 
     assert_eq!(read_operation_status(&svm, salt), Some(STATUS_CANCELED));
 }
 
 #[test]
-fn test_cancel_mint_should_fail_if_not_admin() {
-    let (mut svm, _payer, _admin, initiator, mint_pub, destination, recipient) =
+fn test_cancel_mint_should_fail_if_admin() {
+    let (mut svm, _payer, admin, initiator, mint_pub, destination, recipient) =
         setup_with_mint(100_000);
 
     advance_slot(&mut svm);
@@ -47,10 +48,11 @@ fn test_cancel_mint_should_fail_if_not_admin() {
         500_000,
     );
     send_tx(&mut svm, &[ix], &initiator, &[&initiator]).unwrap();
+    setup_approver(&mut svm, &admin);
 
     advance_slot(&mut svm);
-    let ix = ix_cancel_mint(&initiator.pubkey(), salt);
-    let result = send_tx(&mut svm, &[ix], &initiator, &[&initiator]);
+    let ix = ix_cancel_mint(&admin.pubkey(), salt);
+    let result = send_tx(&mut svm, &[ix], &admin, &[&admin]);
     assert!(result.is_err());
 }
 
@@ -58,6 +60,7 @@ fn test_cancel_mint_should_fail_if_not_admin() {
 fn test_cancel_mint_should_fail_if_not_pending() {
     let (mut svm, _payer, admin, initiator, mint_pub, destination, recipient) =
         setup_with_mint(1_000_000);
+    let approver = setup_approver(&mut svm, &admin);
 
     advance_slot(&mut svm);
     let salt = 22u64;
@@ -74,7 +77,7 @@ fn test_cancel_mint_should_fail_if_not_pending() {
     assert_eq!(read_operation_status(&svm, salt), Some(STATUS_DONE));
 
     advance_slot(&mut svm);
-    let ix = ix_cancel_mint(&admin.pubkey(), salt);
-    let result = send_tx(&mut svm, &[ix], &admin, &[&admin]);
+    let ix = ix_cancel_mint(&approver.pubkey(), salt);
+    let result = send_tx(&mut svm, &[ix], &approver, &[&approver]);
     assert!(result.is_err());
 }

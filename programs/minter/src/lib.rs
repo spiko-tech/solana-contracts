@@ -50,6 +50,10 @@ pub mod minter {
         instructions::cancel_admin_nomination::handler(ctx)
     }
 
+    pub fn set_approver(ctx: Context<SetApprover>, new_approver: Pubkey) -> Result<()> {
+        instructions::set_approver::handler(ctx, new_approver)
+    }
+
     pub fn set_mint_initiator(ctx: Context<SetMintInitiator>, new_initiator: Pubkey) -> Result<()> {
         instructions::set_mint_initiator::handler(ctx, new_initiator)
     }

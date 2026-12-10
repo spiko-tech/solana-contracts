@@ -62,3 +62,11 @@ pub struct PendingMintAuthorityTransfer {
     pub mint: Pubkey,
     pub bump: u8,
 }
+
+/// Kept outside MinterConfig so the already-deployed MinterConfig layout is untouched.
+#[account]
+#[derive(InitSpace)]
+pub struct ApproverConfig {
+    pub approver: Pubkey,
+    pub bump: u8,
+}

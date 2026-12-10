@@ -27,6 +27,7 @@ import {
   parseInitiateMintInstruction,
   parseNominateAdminInstruction,
   parseNominateMintAuthorityInstruction,
+  parseSetApproverInstruction,
   parseSetDailyLimitInstruction,
   parseSetMintInitiatorInstruction,
   type ParsedAcceptAdminInstruction,
@@ -39,6 +40,7 @@ import {
   type ParsedInitiateMintInstruction,
   type ParsedNominateAdminInstruction,
   type ParsedNominateMintAuthorityInstruction,
+  type ParsedSetApproverInstruction,
   type ParsedSetDailyLimitInstruction,
   type ParsedSetMintInitiatorInstruction,
 } from "../instructions";
@@ -47,6 +49,7 @@ export const MINTER_PROGRAM_ADDRESS =
   "8CVKFptWa13Z43e82tYufueoWH7tqJfsNQXB33g1WeVw" as Address<"8CVKFptWa13Z43e82tYufueoWH7tqJfsNQXB33g1WeVw">;
 
 export enum MinterAccount {
+  ApproverConfig,
   MintDailyLimit,
   MintOperation,
   MinterConfig,
@@ -57,6 +60,17 @@ export function identifyMinterAccount(
   account: { data: ReadonlyUint8Array } | ReadonlyUint8Array,
 ): MinterAccount {
   const data = "data" in account ? account.data : account;
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([120, 89, 146, 100, 106, 103, 158, 127]),
+      ),
+      0,
+    )
+  ) {
+    return MinterAccount.ApproverConfig;
+  }
   if (
     containsBytes(
       data,
@@ -117,6 +131,7 @@ export enum MinterInstruction {
   InitiateMint,
   NominateAdmin,
   NominateMintAuthority,
+  SetApprover,
   SetDailyLimit,
   SetMintInitiator,
 }
@@ -239,6 +254,17 @@ export function identifyMinterInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([139, 202, 200, 122, 109, 173, 219, 116]),
+      ),
+      0,
+    )
+  ) {
+    return MinterInstruction.SetApprover;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([0, 229, 100, 68, 254, 3, 185, 75]),
       ),
       0,
@@ -295,6 +321,9 @@ export type ParsedMinterInstruction<
   | ({
       instructionType: MinterInstruction.NominateMintAuthority;
     } & ParsedNominateMintAuthorityInstruction<TProgram>)
+  | ({
+      instructionType: MinterInstruction.SetApprover;
+    } & ParsedSetApproverInstruction<TProgram>)
   | ({
       instructionType: MinterInstruction.SetDailyLimit;
     } & ParsedSetDailyLimitInstruction<TProgram>)
@@ -375,6 +404,13 @@ export function parseMinterInstruction<TProgram extends string>(
       return {
         instructionType: MinterInstruction.NominateMintAuthority,
         ...parseNominateMintAuthorityInstruction(instruction),
+      };
+    }
+    case MinterInstruction.SetApprover: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: MinterInstruction.SetApprover,
+        ...parseSetApproverInstruction(instruction),
       };
     }
     case MinterInstruction.SetDailyLimit: {

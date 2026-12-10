@@ -8,6 +8,7 @@ pub mod initialize;
 pub mod initiate_mint;
 pub mod nominate_admin;
 pub mod nominate_mint_authority;
+pub mod set_approver;
 pub mod set_daily_limit;
 pub mod set_mint_initiator;
 
@@ -21,5 +22,6 @@ pub use initialize::*;
 pub use initiate_mint::*;
 pub use nominate_admin::*;
 pub use nominate_mint_authority::*;
+pub use set_approver::*;
 pub use set_daily_limit::*;
 pub use set_mint_initiator::*;
