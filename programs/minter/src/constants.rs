@@ -7,3 +7,4 @@ pub const SECONDS_PER_DAY: i64 = 86400;
 pub const STATUS_PENDING: u8 = 1;
 pub const STATUS_DONE: u8 = 2;
 pub const STATUS_CANCELED: u8 = 3;
+pub const APPROVER_CONFIG_SEED: &[u8] = b"minter_approver";

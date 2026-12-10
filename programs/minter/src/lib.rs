@@ -2,6 +2,7 @@ use anchor_lang::prelude::*;
 
 pub mod constants;
 pub mod errors;
+pub mod events;
 pub mod instructions;
 pub mod state;
 
@@ -48,6 +49,10 @@ pub mod minter {
 
     pub fn cancel_admin_nomination(ctx: Context<CancelAdminNomination>) -> Result<()> {
         instructions::cancel_admin_nomination::handler(ctx)
+    }
+
+    pub fn set_approver(ctx: Context<SetApprover>, new_approver: Pubkey) -> Result<()> {
+        instructions::set_approver::handler(ctx, new_approver)
     }
 
     pub fn set_mint_initiator(ctx: Context<SetMintInitiator>, new_initiator: Pubkey) -> Result<()> {

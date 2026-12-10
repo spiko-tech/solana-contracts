@@ -4,6 +4,7 @@ use spl_token_2022_interface::instruction::AuthorityType;
 
 use crate::constants::*;
 use crate::errors::MinterError;
+use crate::events::MintAuthorityAccepted;
 use crate::state::{MinterConfig, PendingMintAuthorityTransfer};
 
 #[derive(Accounts)]
@@ -48,5 +49,9 @@ pub(crate) fn handler(ctx: Context<AcceptMintAuthority>) -> Result<()> {
         Some(ctx.accounts.new_authority.key()),
     )?;
 
+    emit!(MintAuthorityAccepted {
+        mint: ctx.accounts.mint.key(),
+        new_authority: ctx.accounts.new_authority.key(),
+    });
     Ok(())
 }

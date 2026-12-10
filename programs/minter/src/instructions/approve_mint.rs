@@ -3,17 +3,16 @@ use anchor_spl::token_interface::{self, Mint, MintTo, TokenAccount, TokenInterfa
 
 use crate::constants::*;
 use crate::errors::MinterError;
-use crate::state::{MintOperation, MinterConfig};
+use crate::state::{ApproverConfig, MintOperation, MinterConfig};
 
 #[derive(Accounts)]
 #[instruction(salt: u64)]
 pub struct ApproveMint<'info> {
-    pub admin: Signer<'info>,
+    pub approver: Signer<'info>,
 
     #[account(
         seeds = [MINTER_CONFIG_SEED],
         bump = minter_config.bump,
-        constraint = minter_config.admin == admin.key() @ MinterError::Unauthorized,
     )]
     pub minter_config: Account<'info, MinterConfig>,
 
@@ -39,6 +38,13 @@ pub struct ApproveMint<'info> {
     pub destination: InterfaceAccount<'info, TokenAccount>,
 
     pub token_program: Interface<'info, TokenInterface>,
+
+    #[account(
+        seeds = [APPROVER_CONFIG_SEED],
+        bump = approver_config.bump,
+        constraint = approver_config.approver == approver.key() @ MinterError::NotApprover,
+    )]
+    pub approver_config: Account<'info, ApproverConfig>,
 }
 
 pub(crate) fn handler(ctx: Context<ApproveMint>, _salt: u64) -> Result<()> {

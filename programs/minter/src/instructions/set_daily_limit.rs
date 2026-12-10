@@ -3,6 +3,7 @@ use anchor_spl::token_interface::Mint;
 
 use crate::constants::*;
 use crate::errors::MinterError;
+use crate::events::DailyLimitSet;
 use crate::state::{MintDailyLimit, MinterConfig};
 
 #[derive(Accounts)]
@@ -12,7 +13,7 @@ pub struct SetDailyLimit<'info> {
     #[account(
         seeds = [MINTER_CONFIG_SEED],
         bump = minter_config.bump,
-        constraint = minter_config.admin == admin.key() @ MinterError::Unauthorized,
+        constraint = minter_config.admin == admin.key() @ MinterError::NotAdmin,
     )]
     pub minter_config: Account<'info, MinterConfig>,
 
@@ -42,8 +43,15 @@ pub(crate) fn handler(ctx: Context<SetDailyLimit>, limit: u64) -> Result<()> {
 
     let daily_limit = &mut ctx.accounts.mint_daily_limit;
     daily_limit.reset_if_new_day(current_day);
+    let old_limit = daily_limit.limit;
     daily_limit.limit = limit;
     daily_limit.bump = ctx.bumps.mint_daily_limit;
+
+    emit!(DailyLimitSet {
+        mint: ctx.accounts.mint.key(),
+        old_limit,
+        new_limit: limit,
+    });
 
     Ok(())
 }

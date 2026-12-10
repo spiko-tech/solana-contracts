@@ -13,7 +13,7 @@ pub struct InitiateMint<'info> {
     #[account(
         seeds = [MINTER_CONFIG_SEED],
         bump = minter_config.bump,
-        constraint = minter_config.mint_initiator == initiator.key() @ MinterError::Unauthorized,
+        constraint = minter_config.mint_initiator == initiator.key() @ MinterError::NotInitiator,
     )]
     pub minter_config: Account<'info, MinterConfig>,
 

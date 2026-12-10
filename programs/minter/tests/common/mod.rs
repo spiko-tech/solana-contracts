@@ -20,6 +20,7 @@ pub const MINTER_CONFIG_SEED: &[u8] = b"minter_config";
 pub const MINT_DAILY_LIMIT_SEED: &[u8] = b"mint_daily_limit";
 pub const MINT_OPERATION_SEED: &[u8] = b"mint_op";
 pub const PENDING_MINT_AUTHORITY_SEED: &[u8] = b"pending_mint_authority";
+pub const APPROVER_CONFIG_SEED: &[u8] = b"minter_approver";
 
 const MINT_LEN: usize = 82;
 const TOKEN_ACCOUNT_LEN: usize = 165;
@@ -53,6 +54,10 @@ pub fn mint_operation_pda(salt: u64) -> (Pubkey, u8) {
 
 pub fn pending_mint_authority_pda(mint: &Pubkey) -> (Pubkey, u8) {
     Pubkey::find_program_address(&[PENDING_MINT_AUTHORITY_SEED, mint.as_ref()], &PROGRAM_ID)
+}
+
+pub fn approver_config_pda() -> (Pubkey, u8) {
+    Pubkey::find_program_address(&[APPROVER_CONFIG_SEED], &PROGRAM_ID)
 }
 
 pub fn setup() -> (LiteSVM, Keypair) {
@@ -188,7 +193,7 @@ pub fn ix_initiate_mint(
 }
 
 pub fn ix_approve_mint(
-    admin: &Pubkey,
+    approver: &Pubkey,
     mint: &Pubkey,
     destination: &Pubkey,
     salt: u64,
@@ -207,18 +212,19 @@ pub fn ix_approve_mint(
     Instruction {
         program_id: PROGRAM_ID,
         accounts: vec![
-            AccountMeta::new_readonly(*admin, true),
+            AccountMeta::new_readonly(*approver, true),
             AccountMeta::new_readonly(config, false),
             AccountMeta::new(operation, false),
             AccountMeta::new(*mint, false),
             AccountMeta::new(*destination, false),
             AccountMeta::new_readonly(TOKEN_2022_PROGRAM_ID, false),
+            AccountMeta::new_readonly(approver_config_pda().0, false),
         ],
         data,
     }
 }
 
-pub fn ix_cancel_mint(admin: &Pubkey, salt: u64) -> Instruction {
+pub fn ix_cancel_mint(approver: &Pubkey, salt: u64) -> Instruction {
     let (config, _) = minter_config_pda();
     let (operation, _) = mint_operation_pda(salt);
 
@@ -233,9 +239,34 @@ pub fn ix_cancel_mint(admin: &Pubkey, salt: u64) -> Instruction {
     Instruction {
         program_id: PROGRAM_ID,
         accounts: vec![
-            AccountMeta::new_readonly(*admin, true),
+            AccountMeta::new_readonly(*approver, true),
             AccountMeta::new_readonly(config, false),
             AccountMeta::new(operation, false),
+            AccountMeta::new_readonly(approver_config_pda().0, false),
+        ],
+        data,
+    }
+}
+
+pub fn ix_set_approver(admin: &Pubkey, payer: &Pubkey, new_approver: Pubkey) -> Instruction {
+    let (config, _) = minter_config_pda();
+
+    #[derive(AnchorSerialize)]
+    struct Args {
+        new_approver: Pubkey,
+    }
+
+    let mut data = anchor_discriminator("set_approver").to_vec();
+    Args { new_approver }.serialize(&mut data).unwrap();
+
+    Instruction {
+        program_id: PROGRAM_ID,
+        accounts: vec![
+            AccountMeta::new_readonly(*admin, true),
+            AccountMeta::new_readonly(config, false),
+            AccountMeta::new(approver_config_pda().0, false),
+            AccountMeta::new(*payer, true),
+            AccountMeta::new_readonly(SYSTEM_PROGRAM_ID, false),
         ],
         data,
     }
@@ -398,6 +429,39 @@ pub fn setup_initialized() -> (LiteSVM, Keypair, Keypair, Keypair) {
 }
 
 // === Token-2022 Helpers ===
+
+/// Admin sets a fresh keypair as approver. Returns the approver.
+pub fn setup_approver(svm: &mut LiteSVM, admin: &Keypair) -> Keypair {
+    let approver = Keypair::new();
+    svm.airdrop(&approver.pubkey(), 10_000_000_000).unwrap();
+    advance_slot(svm);
+    let ix = ix_set_approver(&admin.pubkey(), &admin.pubkey(), approver.pubkey());
+    send_tx(svm, &[ix], admin, &[admin]).unwrap();
+    approver
+}
+
+/// Read ApproverConfig.approver (discriminator[8] + approver[32])
+pub fn read_approver(svm: &LiteSVM) -> Option<Pubkey> {
+    let acc = svm.get_account(&approver_config_pda().0)?;
+    Some(Pubkey::new_from_array(acc.data[8..40].try_into().ok()?))
+}
+
+/// Assert the tx failed with this Anchor custom error code (6000 + MinterError index).
+pub fn assert_custom_err<T>(
+    result: Result<T, litesvm::types::FailedTransactionMetadata>,
+    code: u32,
+) {
+    let err = format!("{:?}", result.err().expect("tx should fail").err);
+    assert!(
+        err.contains(&format!("Custom({code})")),
+        "unexpected error: {err}"
+    );
+}
+
+pub const ERR_NOT_ADMIN: u32 = 6002;
+pub const ERR_NOT_APPROVER: u32 = 6003;
+pub const ERR_NOT_INITIATOR: u32 = 6004;
+pub const ERR_ACCOUNT_NOT_INITIALIZED: u32 = 3012;
 
 /// Create a fake Token-2022 mint with minter_config PDA as mint authority.
 pub fn create_fake_mint(svm: &mut LiteSVM, mint: &Pubkey, supply: u64) {

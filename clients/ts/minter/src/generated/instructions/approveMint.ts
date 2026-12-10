@@ -32,7 +32,11 @@ import {
   type TransactionSigner,
   type WritableAccount,
 } from "@solana/kit";
-import { findMinterConfigPda, findMintOperationPda } from "../pdas";
+import {
+  findApproverConfigPda,
+  findMinterConfigPda,
+  findMintOperationPda,
+} from "../pdas";
 import { MINTER_PROGRAM_ADDRESS } from "../programs";
 import {
   expectSome,
@@ -52,22 +56,23 @@ export function getApproveMintDiscriminatorBytes() {
 
 export type ApproveMintInstruction<
   TProgram extends string = typeof MINTER_PROGRAM_ADDRESS,
-  TAccountAdmin extends string | AccountMeta<string> = string,
+  TAccountApprover extends string | AccountMeta<string> = string,
   TAccountMinterConfig extends string | AccountMeta<string> = string,
   TAccountMintOperation extends string | AccountMeta<string> = string,
   TAccountMint extends string | AccountMeta<string> = string,
   TAccountDestination extends string | AccountMeta<string> = string,
   TAccountTokenProgram extends string | AccountMeta<string> =
     "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+  TAccountApproverConfig extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
   InstructionWithAccounts<
     [
-      TAccountAdmin extends string
-        ? ReadonlySignerAccount<TAccountAdmin> &
-            AccountSignerMeta<TAccountAdmin>
-        : TAccountAdmin,
+      TAccountApprover extends string
+        ? ReadonlySignerAccount<TAccountApprover> &
+            AccountSignerMeta<TAccountApprover>
+        : TAccountApprover,
       TAccountMinterConfig extends string
         ? ReadonlyAccount<TAccountMinterConfig>
         : TAccountMinterConfig,
@@ -83,6 +88,9 @@ export type ApproveMintInstruction<
       TAccountTokenProgram extends string
         ? ReadonlyAccount<TAccountTokenProgram>
         : TAccountTokenProgram,
+      TAccountApproverConfig extends string
+        ? ReadonlyAccount<TAccountApproverConfig>
+        : TAccountApproverConfig,
       ...TRemainingAccounts,
     ]
   >;
@@ -122,49 +130,54 @@ export function getApproveMintInstructionDataCodec(): FixedSizeCodec<
 }
 
 export type ApproveMintAsyncInput<
-  TAccountAdmin extends string = string,
+  TAccountApprover extends string = string,
   TAccountMinterConfig extends string = string,
   TAccountMintOperation extends string = string,
   TAccountMint extends string = string,
   TAccountDestination extends string = string,
   TAccountTokenProgram extends string = string,
+  TAccountApproverConfig extends string = string,
 > = {
-  admin: TransactionSigner<TAccountAdmin>;
+  approver: TransactionSigner<TAccountApprover>;
   minterConfig?: Address<TAccountMinterConfig>;
   mintOperation?: Address<TAccountMintOperation>;
   mint: Address<TAccountMint>;
   destination: Address<TAccountDestination>;
   tokenProgram?: Address<TAccountTokenProgram>;
+  approverConfig?: Address<TAccountApproverConfig>;
   salt: ApproveMintInstructionDataArgs["salt"];
 };
 
 export async function getApproveMintInstructionAsync<
-  TAccountAdmin extends string,
+  TAccountApprover extends string,
   TAccountMinterConfig extends string,
   TAccountMintOperation extends string,
   TAccountMint extends string,
   TAccountDestination extends string,
   TAccountTokenProgram extends string,
+  TAccountApproverConfig extends string,
   TProgramAddress extends Address = typeof MINTER_PROGRAM_ADDRESS,
 >(
   input: ApproveMintAsyncInput<
-    TAccountAdmin,
+    TAccountApprover,
     TAccountMinterConfig,
     TAccountMintOperation,
     TAccountMint,
     TAccountDestination,
-    TAccountTokenProgram
+    TAccountTokenProgram,
+    TAccountApproverConfig
   >,
   config?: { programAddress?: TProgramAddress },
 ): Promise<
   ApproveMintInstruction<
     TProgramAddress,
-    TAccountAdmin,
+    TAccountApprover,
     TAccountMinterConfig,
     TAccountMintOperation,
     TAccountMint,
     TAccountDestination,
-    TAccountTokenProgram
+    TAccountTokenProgram,
+    TAccountApproverConfig
   >
 > {
   // Program address.
@@ -172,12 +185,13 @@ export async function getApproveMintInstructionAsync<
 
   // Original accounts.
   const originalAccounts = {
-    admin: { value: input.admin ?? null, isWritable: false },
+    approver: { value: input.approver ?? null, isWritable: false },
     minterConfig: { value: input.minterConfig ?? null, isWritable: false },
     mintOperation: { value: input.mintOperation ?? null, isWritable: true },
     mint: { value: input.mint ?? null, isWritable: true },
     destination: { value: input.destination ?? null, isWritable: true },
     tokenProgram: { value: input.tokenProgram ?? null, isWritable: false },
+    approverConfig: { value: input.approverConfig ?? null, isWritable: false },
   };
   const accounts = originalAccounts as Record<
     keyof typeof originalAccounts,
@@ -200,16 +214,20 @@ export async function getApproveMintInstructionAsync<
     accounts.tokenProgram.value =
       "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" as Address<"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA">;
   }
+  if (!accounts.approverConfig.value) {
+    accounts.approverConfig.value = await findApproverConfigPda();
+  }
 
   const getAccountMeta = getAccountMetaFactory(programAddress, "programId");
   return Object.freeze({
     accounts: [
-      getAccountMeta(accounts.admin),
+      getAccountMeta(accounts.approver),
       getAccountMeta(accounts.minterConfig),
       getAccountMeta(accounts.mintOperation),
       getAccountMeta(accounts.mint),
       getAccountMeta(accounts.destination),
       getAccountMeta(accounts.tokenProgram),
+      getAccountMeta(accounts.approverConfig),
     ],
     data: getApproveMintInstructionDataEncoder().encode(
       args as ApproveMintInstructionDataArgs,
@@ -217,70 +235,77 @@ export async function getApproveMintInstructionAsync<
     programAddress,
   } as ApproveMintInstruction<
     TProgramAddress,
-    TAccountAdmin,
+    TAccountApprover,
     TAccountMinterConfig,
     TAccountMintOperation,
     TAccountMint,
     TAccountDestination,
-    TAccountTokenProgram
+    TAccountTokenProgram,
+    TAccountApproverConfig
   >);
 }
 
 export type ApproveMintInput<
-  TAccountAdmin extends string = string,
+  TAccountApprover extends string = string,
   TAccountMinterConfig extends string = string,
   TAccountMintOperation extends string = string,
   TAccountMint extends string = string,
   TAccountDestination extends string = string,
   TAccountTokenProgram extends string = string,
+  TAccountApproverConfig extends string = string,
 > = {
-  admin: TransactionSigner<TAccountAdmin>;
+  approver: TransactionSigner<TAccountApprover>;
   minterConfig: Address<TAccountMinterConfig>;
   mintOperation: Address<TAccountMintOperation>;
   mint: Address<TAccountMint>;
   destination: Address<TAccountDestination>;
   tokenProgram?: Address<TAccountTokenProgram>;
+  approverConfig: Address<TAccountApproverConfig>;
   salt: ApproveMintInstructionDataArgs["salt"];
 };
 
 export function getApproveMintInstruction<
-  TAccountAdmin extends string,
+  TAccountApprover extends string,
   TAccountMinterConfig extends string,
   TAccountMintOperation extends string,
   TAccountMint extends string,
   TAccountDestination extends string,
   TAccountTokenProgram extends string,
+  TAccountApproverConfig extends string,
   TProgramAddress extends Address = typeof MINTER_PROGRAM_ADDRESS,
 >(
   input: ApproveMintInput<
-    TAccountAdmin,
+    TAccountApprover,
     TAccountMinterConfig,
     TAccountMintOperation,
     TAccountMint,
     TAccountDestination,
-    TAccountTokenProgram
+    TAccountTokenProgram,
+    TAccountApproverConfig
   >,
   config?: { programAddress?: TProgramAddress },
 ): ApproveMintInstruction<
   TProgramAddress,
-  TAccountAdmin,
+  TAccountApprover,
   TAccountMinterConfig,
   TAccountMintOperation,
   TAccountMint,
   TAccountDestination,
-  TAccountTokenProgram
+  TAccountTokenProgram,
+  TAccountApproverConfig
 > {
   // Program address.
   const programAddress = config?.programAddress ?? MINTER_PROGRAM_ADDRESS;
 
   // Original accounts.
   const originalAccounts = {
-    admin: { value: input.admin ?? null, isWritable: false },
+    approver: { value: input.approver ?? null, isWritable: false },
     minterConfig: { value: input.minterConfig ?? null, isWritable: false },
     mintOperation: { value: input.mintOperation ?? null, isWritable: true },
     mint: { value: input.mint ?? null, isWritable: true },
     destination: { value: input.destination ?? null, isWritable: true },
     tokenProgram: { value: input.tokenProgram ?? null, isWritable: false },
+    approverConfig: { value: input.approverConfig ?? null, isWritable: false },
   };
   const accounts = originalAccounts as Record<
     keyof typeof originalAccounts,
@@ -299,12 +324,13 @@ export function getApproveMintInstruction<
   const getAccountMeta = getAccountMetaFactory(programAddress, "programId");
   return Object.freeze({
     accounts: [
-      getAccountMeta(accounts.admin),
+      getAccountMeta(accounts.approver),
       getAccountMeta(accounts.minterConfig),
       getAccountMeta(accounts.mintOperation),
       getAccountMeta(accounts.mint),
       getAccountMeta(accounts.destination),
       getAccountMeta(accounts.tokenProgram),
+      getAccountMeta(accounts.approverConfig),
     ],
     data: getApproveMintInstructionDataEncoder().encode(
       args as ApproveMintInstructionDataArgs,
@@ -312,12 +338,13 @@ export function getApproveMintInstruction<
     programAddress,
   } as ApproveMintInstruction<
     TProgramAddress,
-    TAccountAdmin,
+    TAccountApprover,
     TAccountMinterConfig,
     TAccountMintOperation,
     TAccountMint,
     TAccountDestination,
-    TAccountTokenProgram
+    TAccountTokenProgram,
+    TAccountApproverConfig
   >);
 }
 
@@ -327,12 +354,13 @@ export type ParsedApproveMintInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    admin: TAccountMetas[0];
+    approver: TAccountMetas[0];
     minterConfig: TAccountMetas[1];
     mintOperation: TAccountMetas[2];
     mint: TAccountMetas[3];
     destination: TAccountMetas[4];
     tokenProgram: TAccountMetas[5];
+    approverConfig: TAccountMetas[6];
   };
   data: ApproveMintInstructionData;
 };
@@ -345,7 +373,7 @@ export function parseApproveMintInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedApproveMintInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 6) {
+  if (instruction.accounts.length < 7) {
     // TODO: Coded error.
     throw new Error("Not enough accounts");
   }
@@ -358,12 +386,13 @@ export function parseApproveMintInstruction<
   return {
     programAddress: instruction.programAddress,
     accounts: {
-      admin: getNextAccount(),
+      approver: getNextAccount(),
       minterConfig: getNextAccount(),
       mintOperation: getNextAccount(),
       mint: getNextAccount(),
       destination: getNextAccount(),
       tokenProgram: getNextAccount(),
+      approverConfig: getNextAccount(),
     },
     data: getApproveMintInstructionDataDecoder().decode(instruction.data),
   };

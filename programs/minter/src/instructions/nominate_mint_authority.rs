@@ -3,6 +3,7 @@ use anchor_spl::token_interface::Mint;
 
 use crate::constants::*;
 use crate::errors::MinterError;
+use crate::events::MintAuthorityNominated;
 use crate::state::{MinterConfig, PendingMintAuthorityTransfer};
 
 #[derive(Accounts)]
@@ -12,7 +13,7 @@ pub struct NominateMintAuthority<'info> {
     #[account(
         seeds = [MINTER_CONFIG_SEED],
         bump = minter_config.bump,
-        constraint = minter_config.admin == admin.key() @ MinterError::Unauthorized,
+        constraint = minter_config.admin == admin.key() @ MinterError::NotAdmin,
     )]
     pub minter_config: Account<'info, MinterConfig>,
 
@@ -41,5 +42,9 @@ pub(crate) fn handler(ctx: Context<NominateMintAuthority>, new_authority: Pubkey
             mint: ctx.accounts.mint.key(),
             bump: ctx.bumps.pending_transfer,
         });
+    emit!(MintAuthorityNominated {
+        mint: ctx.accounts.mint.key(),
+        nominee: new_authority,
+    });
     Ok(())
 }
