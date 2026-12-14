@@ -444,7 +444,7 @@ const transferAllAuthorities = async ({
     tokenAclMintConfig: tokenAclMintConfigPda,
     mint,
     extraMetas: thawExtraMetasPda,
-    lists: [allowListPda, blockListPda],
+    addresses: [allowListPda, blockListPda],
   });
   await sendTx(rpc, rpcSub, admin, [setupMetasIx], `ABL Gate: Setup Extra Metas`);
 

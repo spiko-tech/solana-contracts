@@ -5,10 +5,10 @@ Tokenized money market fund shares on Solana, built with Anchor and Token-2022.
 ## Architecture
 
 - **Minter** — Custom Anchor program for controlled token minting (initiate → approve flow with daily limits)
-- **Token ACL** (`TACLkU6CiCdkQN2MjoyDkVg2yAH9zkxiHDsiztQ52TP`) — Freeze authority delegation + permissionless thaw
+- **Token ACL** (`TACLkU6CiCdkQN2MjoyDkVg2yAH9zkxiHDsiztQ52TP`) — Freeze authority delegation + permissionless thaw and freeze
 - **ABL Gate** (`GATEzzqxhJnsWF6vHRsgtixxSB8PaQdcqGEVTEHWiULz`) — Allow/block list management (composite mode: allow for KYC, block for sanctions)
 
-All new token accounts start **frozen** (DefaultAccountState). Users are thawed permissionlessly after being added to the allow list. Block list always wins.
+All new token accounts start **frozen** (DefaultAccountState). Users are thawed permissionlessly after being added to the allow list, and frozen permissionlessly once blocked or removed from it. Block list always wins.
 
 ## Program IDs
 
@@ -245,6 +245,23 @@ After execution, the keypair has no remaining power.
 - On **mainnet** (or without `--multisig-pubkey`): prints instruction details for manual execution via the Squads web UI.
 
 **Output:** `deployments/{SYMBOL}-{cluster}.json` + mint keypair saved to `deployments/`
+
+### 4. Enable Permissionless Freeze
+
+Proposes, for each mint, one Token ACL authority vault transaction that sets up the ABL Gate freeze extra metas (allow + block lists) and enables permissionless thaw **and** freeze. Mints that already use permissionless freeze are skipped.
+
+- Without `--keypair`: prints the instructions only.
+- With `--keypair`: also creates the vault transaction + proposal. The keypair must be a member with the Initiate permission. Members approve and execute in the Squads UI.
+- The vault pays the rent of each freeze extra metas account: fund it before executing.
+
+```bash
+pnpm tsx scripts/enable-permissionless-freeze.ts \
+  --cluster mainnet-beta \
+  --token-acl-multisig 2xT7Y4E8Cpp6TP153ACChxVjZoNxtfNCHBx4SmBvG3s2 \
+  --gate-authority 8Q62NJJnQuvnEVBg1Dw4XWxc4E4kPLtqDNv79EgmNRoY \
+  --mint <mint> --mint <mint> \
+  --keypair ./deployer.json
+```
 
 ## Security
 
