@@ -70,9 +70,14 @@ import {
   getSetAuthorityInstruction as getTokenAclSetAuthorityInstruction,
   findMintConfigPda as findTokenAclMintConfigPda,
   findThawExtraMetasAccountPda,
+  findFreezeExtraMetasAccountPda,
   setTokenAclMetadata,
 } from '@solana/token-acl-sdk';
-import { getSetupExtraMetasInstruction, TOKEN_ACL_GATE_PROGRAM_PROGRAM_ADDRESS } from '@solana/token-acl-gate-sdk';
+import {
+  getSetupExtraMetasInstruction,
+  getSetupFreezeExtraMetasInstruction,
+  TOKEN_ACL_GATE_PROGRAM_PROGRAM_ADDRESS,
+} from '@solana/token-acl-gate-sdk';
 import { printInstruction } from './lib/printInstruction.js';
 import { executeSquadsProposal } from './lib/executeSquadsProposal.js';
 import { loadKeypair } from './lib/loadKeypair.js';
@@ -379,14 +384,14 @@ const configureTokenAcl = async ({
   });
   await sendTx(rpc, rpcSub, admin, [createConfigIx], `Create Token ACL config`);
 
-  console.log(`\n── TX 5: Enable permissionless thaw ──`);
+  console.log(`\n── TX 5: Enable permissionless thaw and freeze ──`);
   const toggleIx = getTogglePermissionlessInstructionsInstruction({
     authority: admin,
     mintConfig: tokenAclMintConfigPda,
     thawEnabled: true,
-    freezeEnabled: false,
+    freezeEnabled: true,
   });
-  await sendTx(rpc, rpcSub, admin, [toggleIx], `Enable permissionless thaw`);
+  await sendTx(rpc, rpcSub, admin, [toggleIx], `Enable permissionless thaw and freeze`);
 };
 
 const transferAllAuthorities = async ({
@@ -398,6 +403,7 @@ const transferAllAuthorities = async ({
   metadataUpdateAuthority,
   tokenAclMintConfigPda,
   thawExtraMetasPda,
+  freezeExtraMetasPda,
   allowListPda,
   blockListPda,
   tokenAclAuthority,
@@ -410,6 +416,7 @@ const transferAllAuthorities = async ({
   metadataUpdateAuthority: Address;
   tokenAclMintConfigPda: Address;
   thawExtraMetasPda: Address;
+  freezeExtraMetasPda: Address;
   allowListPda: Address;
   blockListPda: Address;
   tokenAclAuthority: Address;
@@ -444,9 +451,17 @@ const transferAllAuthorities = async ({
     tokenAclMintConfig: tokenAclMintConfigPda,
     mint,
     extraMetas: thawExtraMetasPda,
-    lists: [allowListPda, blockListPda],
+    addresses: [allowListPda, blockListPda],
   });
-  await sendTx(rpc, rpcSub, admin, [setupMetasIx], `ABL Gate: Setup Extra Metas`);
+  const setupFreezeMetasIx = getSetupFreezeExtraMetasInstruction({
+    authority: admin,
+    payer: admin,
+    tokenAclMintConfig: tokenAclMintConfigPda,
+    mint,
+    extraMetas: freezeExtraMetasPda,
+    addresses: [allowListPda, blockListPda],
+  });
+  await sendTx(rpc, rpcSub, admin, [setupMetasIx, setupFreezeMetasIx], `ABL Gate: Setup thaw + freeze Extra Metas`);
 
   const tokenAclSetAuthIx = getTokenAclSetAuthorityInstruction({
     authority: admin,
@@ -623,6 +638,7 @@ const main = async (args: {
   const [minterConfigPda] = await findMinterConfigPda();
   const [tokenAclMintConfigPda] = await findTokenAclMintConfigPda({ mint });
   const [thawExtraMetasPda] = await findThawExtraMetasAccountPda({ mint }, { programAddress: TOKEN_ACL_GATE_PROGRAM_PROGRAM_ADDRESS });
+  const [freezeExtraMetasPda] = await findFreezeExtraMetasAccountPda({ mint }, { programAddress: TOKEN_ACL_GATE_PROGRAM_PROGRAM_ADDRESS });
 
   console.log(`Minter Config PDA: ${minterConfigPda}`);
   console.log(`Token ACL MintConfig PDA: ${tokenAclMintConfigPda}`);
@@ -708,6 +724,7 @@ const main = async (args: {
     metadataUpdateAuthority,
     tokenAclMintConfigPda,
     thawExtraMetasPda,
+    freezeExtraMetasPda,
     allowListPda: aclConfig.allowListPda,
     blockListPda: aclConfig.blockListPda,
     tokenAclAuthority,

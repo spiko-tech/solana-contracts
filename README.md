@@ -5,10 +5,10 @@ Tokenized money market fund shares on Solana, built with Anchor and Token-2022.
 ## Architecture
 
 - **Minter** — Custom Anchor program for controlled token minting (initiate → approve flow with daily limits)
-- **Token ACL** (`TACLkU6CiCdkQN2MjoyDkVg2yAH9zkxiHDsiztQ52TP`) — Freeze authority delegation + permissionless thaw
+- **Token ACL** (`TACLkU6CiCdkQN2MjoyDkVg2yAH9zkxiHDsiztQ52TP`) — Freeze authority delegation + permissionless thaw and freeze
 - **ABL Gate** (`GATEzzqxhJnsWF6vHRsgtixxSB8PaQdcqGEVTEHWiULz`) — Allow/block list management (composite mode: allow for KYC, block for sanctions)
 
-All new token accounts start **frozen** (DefaultAccountState). Users are thawed permissionlessly after being added to the allow list. Block list always wins.
+All new token accounts start **frozen** (DefaultAccountState). Users are thawed permissionlessly after being added to the allow list, and frozen permissionlessly once blocked or removed from it. Block list always wins.
 
 ## Program IDs
 
