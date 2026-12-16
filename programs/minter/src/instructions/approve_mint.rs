@@ -48,6 +48,17 @@ pub struct ApproveMint<'info> {
 }
 
 pub(crate) fn handler(ctx: Context<ApproveMint>, _salt: u64) -> Result<()> {
+    let deadline = ctx
+        .accounts
+        .mint_operation
+        .created_at
+        .checked_add(MINT_APPROVAL_EXPIRY)
+        .ok_or(MinterError::ArithmeticOverflow)?;
+    require!(
+        Clock::get()?.unix_timestamp < deadline,
+        MinterError::Unauthorized
+    );
+
     let amount = ctx.accounts.mint_operation.amount;
 
     let seeds = &[MINTER_CONFIG_SEED, &[ctx.accounts.minter_config.bump]];

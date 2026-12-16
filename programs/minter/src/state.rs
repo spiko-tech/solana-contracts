@@ -53,6 +53,7 @@ pub struct MintOperation {
     pub mint: Pubkey,
     pub amount: u64,
     pub bump: u8,
+    pub created_at: i64,
 }
 
 #[account]

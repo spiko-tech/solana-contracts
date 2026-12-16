@@ -440,6 +440,15 @@ pub fn setup_approver(svm: &mut LiteSVM, admin: &Keypair) -> Keypair {
     approver
 }
 
+pub const MINT_APPROVAL_EXPIRY: i64 = 7 * 86_400;
+
+pub fn warp_time(svm: &mut LiteSVM, seconds: i64) {
+    let mut clock = svm.get_sysvar::<solana_clock::Clock>();
+    clock.unix_timestamp += seconds;
+    svm.set_sysvar(&clock);
+    advance_slot(svm);
+}
+
 /// Read ApproverConfig.approver (discriminator[8] + approver[32])
 pub fn read_approver(svm: &LiteSVM) -> Option<Pubkey> {
     let acc = svm.get_account(&approver_config_pda().0)?;
