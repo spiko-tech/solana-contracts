@@ -19,6 +19,8 @@ import {
   getAddressEncoder,
   getBytesDecoder,
   getBytesEncoder,
+  getI64Decoder,
+  getI64Encoder,
   getStructDecoder,
   getStructEncoder,
   getU64Decoder,
@@ -56,6 +58,7 @@ export type MintOperation = {
   mint: Address;
   amount: bigint;
   bump: number;
+  createdAt: bigint;
 };
 
 export type MintOperationArgs = {
@@ -64,6 +67,7 @@ export type MintOperationArgs = {
   mint: Address;
   amount: number | bigint;
   bump: number;
+  createdAt: number | bigint;
 };
 
 /** Gets the encoder for {@link MintOperationArgs} account data. */
@@ -76,6 +80,7 @@ export function getMintOperationEncoder(): FixedSizeEncoder<MintOperationArgs> {
       ["mint", getAddressEncoder()],
       ["amount", getU64Encoder()],
       ["bump", getU8Encoder()],
+      ["createdAt", getI64Encoder()],
     ]),
     (value) => ({ ...value, discriminator: MINT_OPERATION_DISCRIMINATOR }),
   );
@@ -90,6 +95,7 @@ export function getMintOperationDecoder(): FixedSizeDecoder<MintOperation> {
     ["mint", getAddressDecoder()],
     ["amount", getU64Decoder()],
     ["bump", getU8Decoder()],
+    ["createdAt", getI64Decoder()],
   ]);
 }
 
@@ -159,5 +165,5 @@ export async function fetchAllMaybeMintOperation(
 }
 
 export function getMintOperationSize(): number {
-  return 82;
+  return 90;
 }

@@ -16,5 +16,6 @@ export * from "./initialize";
 export * from "./initiateMint";
 export * from "./nominateAdmin";
 export * from "./nominateMintAuthority";
+export * from "./setApprover";
 export * from "./setDailyLimit";
 export * from "./setMintInitiator";
