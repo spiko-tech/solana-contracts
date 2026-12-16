@@ -6,6 +6,7 @@
  * @see https://github.com/codama-idl/codama
  */
 
+export * from "./approverConfig";
 export * from "./mintDailyLimit";
 export * from "./minterConfig";
 export * from "./mintOperation";
