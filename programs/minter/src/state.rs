@@ -53,6 +53,7 @@ pub struct MintOperation {
     pub mint: Pubkey,
     pub amount: u64,
     pub bump: u8,
+    pub created_at: i64,
 }
 
 #[account]
@@ -60,5 +61,13 @@ pub struct MintOperation {
 pub struct PendingMintAuthorityTransfer {
     pub new_authority: Pubkey,
     pub mint: Pubkey,
+    pub bump: u8,
+}
+
+/// Kept outside MinterConfig so the already-deployed MinterConfig layout is untouched.
+#[account]
+#[derive(InitSpace)]
+pub struct ApproverConfig {
+    pub approver: Pubkey,
     pub bump: u8,
 }

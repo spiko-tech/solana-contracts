@@ -92,6 +92,7 @@ pub(crate) fn handler(
             mint: ctx.accounts.mint.key(),
             amount,
             bump: ctx.bumps.mint_operation,
+            created_at: clock.unix_timestamp,
         });
     } else {
         ctx.accounts.mint_operation.set_inner(MintOperation {
@@ -100,6 +101,7 @@ pub(crate) fn handler(
             mint: ctx.accounts.mint.key(),
             amount,
             bump: ctx.bumps.mint_operation,
+            created_at: clock.unix_timestamp,
         });
     }
 

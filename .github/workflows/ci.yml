@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  RUST_TOOLCHAIN: 1.92.0
+  RUST_TOOLCHAIN: 1.97.1
   NODE_VERSION: 24
 
 jobs:
@@ -186,6 +186,11 @@ jobs:
 
       - name: Build program
         run: anchor build -p minter --ignore-keys
+
+      # Mainnet only accepts sBPF v3 deployments since SIMD-0500.
+      - name: Check the binary targets sBPF v3
+        run: |
+          readelf -h target/deploy/minter.so | grep -q 'Flags: *0x3'
 
       - name: Run tests
         run: cargo test -p minter
